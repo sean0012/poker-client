@@ -1,7 +1,9 @@
 <script lang="ts">
   import ChipBetting from "./ChipBetting.svelte";
+  import DealerPreparation from "./DealerPreparation.svelte";
   import HoverCount from "./HoverCount.svelte";
   import PlayerAvatar from "./PlayerAvatar.svelte";
+  import TableView from "./TableView.svelte";
   import type { Game, Gaze, Role } from "./types";
 
   type Props = {
@@ -13,6 +15,7 @@
   };
 
   let { game, role, seat, view, onViewChange }: Props = $props();
+  let preparing = $state(false);
 
   const me = $derived(game.players.find((player) => player.seat === seat));
 
@@ -22,6 +25,10 @@
       : game.players.find((player) => player.seat !== seat),
   );
 </script>
+
+<section>
+  <TableView {view} {onViewChange} />
+</section>
 
 <section>
   <h2>{game.name}</h2>
@@ -47,25 +54,13 @@
   </p>
 </section>
 
+{#key `${game.id}:${role}:${seat}`}
+  <DealerPreparation {game} {seat} active={role !== null} bind:preparing />
+{/key}
+
 {#if role === "player" && me && opponent}
   <section>
     <h2>Player View</h2>
-
-    <div class="actions">
-      <button
-        aria-pressed={view === "opponent"}
-        onclick={() => onViewChange("opponent")}
-      >
-        View Opponent
-      </button>
-
-      <button
-        aria-pressed={view === "table"}
-        onclick={() => onViewChange("table")}
-      >
-        View My Chips / Table
-      </button>
-    </div>
 
     <div class="view">
       {#if view === "opponent"}
@@ -92,9 +87,11 @@
       {/if}
     </div>
 
-    {#key `${game.id}:${seat}:${me.current_chips}`}
-      <ChipBetting chips={me.current_chips} />
-    {/key}
+    <div inert={preparing} aria-busy={preparing}>
+      {#key `${game.id}:${seat}:${me.current_chips}`}
+        <ChipBetting chips={me.current_chips} />
+      {/key}
+    </div>
   </section>
 {:else}
   <section>
@@ -161,23 +158,6 @@
   h2 {
     margin-top: 0;
     font-size: 20px;
-  }
-
-  button {
-    padding: 10px;
-    font: inherit;
-    cursor: pointer;
-  }
-
-  button[aria-pressed="true"] {
-    border: 2px solid #2563eb;
-  }
-
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 16px;
   }
 
   li {

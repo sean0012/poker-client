@@ -61,6 +61,10 @@
     font-size: 14px;
   }
 
+  :global(body:has(.game-screen)) .session-status {
+    display: none;
+  }
+
   .session-error {
     max-width: 720px;
     margin: 32px auto;
