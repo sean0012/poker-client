@@ -1,10 +1,14 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, setContext } from "svelte";
   import favicon from "$lib/assets/favicon.svg";
   import {
     initializeGuestSession,
     type GuestSession,
   } from "$lib/session/guest-session";
+
+  import { createGameClient } from "$lib/game/game-client.svelte";
+
+  setContext("game-client", createGameClient());
 
   let { children } = $props();
   let guestSession = $state<GuestSession | null>(null);

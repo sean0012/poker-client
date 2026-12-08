@@ -1,21 +1,30 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
-  import { onMount } from "svelte";
+  import { onMount, getContext } from "svelte";
   import GameControls from "$lib/game/GameControls.svelte";
-  import { createGameClient } from "$lib/game/game-client.svelte";
+  import type { GameClient } from "$lib/game/game-client.svelte";
 
-  const client = createGameClient();
+  const client = getContext<GameClient>("game-client");
+
+  let transferring = false;
 
   function openCreatedGame() {
     if (client.state.game) {
+      transferring = true;
       void goto(
         `/games/${encodeURIComponent(client.state.game.id)}?role=player`,
-      );
+      ).catch((cause) => {
+        transferring = false;
+        client.leaveGame();
+        client.state.error = String(cause);
+      });
     }
   }
 
   onMount(() => {
-    return () => client.leaveGame();
+    return () => {
+      if (!transferring) client.leaveGame();
+    };
   });
 </script>
 

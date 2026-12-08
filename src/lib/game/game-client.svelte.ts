@@ -48,17 +48,12 @@ export function createGameClient() {
     state.error = '';
 
     try {
-      state.game = await readGame(
-        await fetch('/games', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            name: state.gameName.trim(),
-            deck_size: state.deckSize,
-            initial_chips: [state.firstChips, state.secondChips],
-          }),
-        })
-      );
+      await connect('/games/create', {
+        name: state.gameName.trim(),
+        deck_size: state.deckSize,
+        initial_chips: [state.firstChips, state.secondChips],
+      });
+      if (!state.game) return;
 
       state.gameName = state.game.name;
       state.gameId = state.game.id;
@@ -95,68 +90,84 @@ export function createGameClient() {
 
     if (!id || state.busy || state.status !== 'disconnected') return;
 
+    void connect(`/games/${encodeURIComponent(id)}/${nextRole}`).catch(showError);
+  }
+
+  function connect(path: string, creation?: object): Promise<void> {
     state.error = '';
     state.game = null;
     state.role = null;
     state.seat = null;
     state.view = 'opponent';
-    state.gameId = id;
     state.status = 'connecting';
 
-    try {
-      const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    return new Promise((resolve, reject) => {
+      try {
+        const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
 
-      const connection = new WebSocket(
-        `${protocol}//${location.host}/games/` +
-          `${encodeURIComponent(id)}/${nextRole}`
-      );
+        const connection = new WebSocket(
+          `${protocol}//${location.host}${path}`
+        );
 
-      socket = connection;
+        socket = connection;
+        connection.onopen = () => {
+          if (socket === connection && creation) {
+            connection.send(JSON.stringify(creation));
+          }
+        };
 
-      connection.onmessage = (event) => {
-        if (socket !== connection) return;
+        connection.onmessage = (event) => {
+          if (socket !== connection) return;
 
-        try {
-          const message = JSON.parse(event.data) as ServerEvent;
+          try {
+            const message = JSON.parse(event.data) as ServerEvent;
 
-          if (message.type === 'error') {
-            state.error = message.message;
+            if (message.type === 'error') {
+              state.error = message.message;
+              reject(new Error(message.message));
+              leaveGame();
+              return;
+            }
+
+            if (message.type === 'joined') {
+              state.role = message.role;
+              state.seat = message.seat;
+              state.game = message.game;
+              state.status = 'connected';
+              state.gameId = message.game.id;
+              resolve();
+            } else if (message.type === 'game_updated') {
+              state.game = message.game;
+            }
+          } catch {
+            state.error = 'Unable to parse the server message.';
+            reject(new Error(state.error));
             leaveGame();
-            return;
           }
+        };
 
-          if (message.type === 'joined') {
-            state.role = message.role;
-            state.seat = message.seat;
-            state.game = message.game;
-            state.status = 'connected';
-          } else if (message.type === 'game_updated') {
-            state.game = message.game;
-          }
-        } catch {
-          state.error = 'Unable to parse the server message.';
+        connection.onerror = () => {
+          if (socket !== connection) return;
+          state.error = 'Connection failed. Check the server address and game ID.';
+          reject(new Error(state.error));
           leaveGame();
-        }
-      };
+        };
 
-      connection.onerror = () => {
-        if (socket !== connection) return;
-        state.error = 'Connection failed. Check the server address and game ID.';
-      };
+        connection.onclose = () => {
+          reject(new Error(state.error || 'Connection closed before joining.'));
+          if (socket !== connection) return;
 
-      connection.onclose = () => {
-        if (socket !== connection) return;
-
-        socket = null;
-        state.status = 'disconnected';
-        state.role = null;
-        state.seat = null;
-        state.game = null;
-      };
-    } catch (cause) {
-      leaveGame();
-      showError(cause);
-    }
+          socket = null;
+          state.status = 'disconnected';
+          state.role = null;
+          state.seat = null;
+          state.game = null;
+        };
+      } catch (cause) {
+        leaveGame();
+        reject(cause);
+      }
+    });
   }
 
   function leaveGame() {

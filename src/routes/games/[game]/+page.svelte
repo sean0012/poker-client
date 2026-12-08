@@ -1,15 +1,17 @@
 <script lang="ts">
   import { page } from "$app/state";
-  import { onMount } from "svelte";
+  import { onMount, getContext } from "svelte";
   import TableView from "$lib/game/TableView.svelte";
-  import { createGameClient } from "$lib/game/game-client.svelte";
+  import type { GameClient } from "$lib/game/game-client.svelte";
   import type { Role } from "$lib/game/types";
 
-  const client = createGameClient();
+  const client = getContext<GameClient>("game-client");
 
   async function loadGame() {
     const gameId = page.params.game;
     if (!gameId) return;
+
+    if (client.state.gameId === gameId && client.state.status === "connected") return;
 
     client.state.gameId = gameId;
     await client.getGameInfo();
