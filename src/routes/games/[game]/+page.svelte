@@ -7,6 +7,10 @@
 
   const client = getContext<GameClient>("game-client");
 
+  const opponent = $derived(client.state.seat === null ? undefined : client.state.game?.players.find(
+    (player) => player.seat !== client.state.seat,
+  ));
+
   async function loadGame() {
     const gameId = page.params.game;
     if (!gameId) return;
@@ -39,6 +43,8 @@
   {#if client.state.game}
     <TableView
       view={client.state.view}
+      opponentConnected={opponent?.connected ?? false}
+      opponentDisplayName={opponent?.display_name ?? null}
       onViewChange={(view) => (client.state.view = view)}
     />
   {/if}

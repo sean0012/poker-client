@@ -1,14 +1,16 @@
 <script lang="ts">
-  import { Application } from "pixi.js";
+  import { Application, Assets, Container, Texture } from "pixi.js";
   import { onMount } from "svelte";
   import { Tween } from "svelte/motion";
+  import handSheetUrl from "$lib/assets/hands-two-tone-v4.png";
+  import { Opponent } from "./opponent";
   import { PokerTable } from "./poker-table";
   import { TableCamera } from "./table-camera";
   import type { Gaze } from "./types";
 
-  let { view, onViewChange }: { view: Gaze; onViewChange: (view: Gaze) => void } = $props();
+  let { view, opponentConnected = false, opponentDisplayName = null, onViewChange }: { view: Gaze; opponentConnected?: boolean; opponentDisplayName?: string | null; onViewChange: (view: Gaze) => void } = $props();
   let host: HTMLDivElement;
-  let scene = $state.raw<{ table: PokerTable; app: Application }>();
+  let scene = $state.raw<{ table: PokerTable; opponent: Opponent; opponentRoot: Container; app: Application }>();
   let failed = $state(false);
   const camera = new TableCamera();
   const progress = Tween.of(() => Number(view === "table"), { duration: 140 });
@@ -16,6 +18,17 @@
   $effect(() => {
     if (!scene) return;
     scene.table.draw(progress.current);
+    scene.opponentRoot.visible = opponentConnected;
+    scene.opponent.setDisplayName(opponentDisplayName);
+    scene.opponent.draw(progress.current, { eyeAngle: 0, gaze: { x: 0, y: -4 } }, {
+      x: -0.29,
+      z: camera.tableCenterDistance + 0.92,
+      height: -0.04,
+      pose: "grip",
+    });
+    scene.app.canvas.setAttribute("aria-label", opponentConnected && progress.current < 1
+      ? "Poker table and opponent avatar"
+      : "Poker table and betting zone");
     scene.app.render();
   });
 
@@ -30,18 +43,24 @@
       background: "#555555",
       antialias: true,
       autoStart: false,
-    }).then(() => {
+    }).then(async () => {
       initialized = true;
       if (disposed) {
         app.destroy(true, { children: true });
         return;
       }
 
+      const handSheet = await Assets.load<Texture>(handSheetUrl);
+      if (disposed) return;
+
       const table = new PokerTable(app.stage, camera);
+      const opponentRoot = new Container();
+      app.stage.addChild(opponentRoot);
+      const opponent = new Opponent(opponentRoot, handSheet, camera);
       app.canvas.setAttribute("role", "img");
       app.canvas.setAttribute("aria-label", "Poker table and betting zone");
       host.appendChild(app.canvas);
-      scene = { table, app };
+      scene = { table, opponent, opponentRoot, app };
     }).catch(() => {
       if (!disposed) failed = true;
     });
@@ -56,7 +75,7 @@
 
 <div class="table" bind:this={host}></div>
 {#if failed}
-  <p role="status">Could not display the poker table.</p>
+  <p role="status">Could not display the poker scene.</p>
 {/if}
 <div class="view-controls">
   <fieldset>
