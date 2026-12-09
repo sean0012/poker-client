@@ -3,14 +3,15 @@
   import { onMount } from "svelte";
   import { Tween } from "svelte/motion";
   import handSheetUrl from "$lib/assets/hands-two-tone-v4.png";
+  import { InitialChipStacks } from "./initial-chip-stacks";
   import { Opponent } from "./opponent";
   import { PokerTable } from "./poker-table";
   import { TableCamera } from "./table-camera";
   import type { Gaze } from "./types";
 
-  let { view, opponentConnected = false, opponentDisplayName = null, onViewChange }: { view: Gaze; opponentConnected?: boolean; opponentDisplayName?: string | null; onViewChange: (view: Gaze) => void } = $props();
+  let { view, opponentConnected = false, opponentDisplayName = null, ownInitialChips = 0, opponentInitialChips = 0, onViewChange }: { view: Gaze; opponentConnected?: boolean; opponentDisplayName?: string | null; ownInitialChips?: number; opponentInitialChips?: number; onViewChange: (view: Gaze) => void } = $props();
   let host: HTMLDivElement;
-  let scene = $state.raw<{ table: PokerTable; opponent: Opponent; opponentRoot: Container; app: Application }>();
+  let scene = $state.raw<{ table: PokerTable; chips: InitialChipStacks; opponent: Opponent; opponentRoot: Container; app: Application }>();
   let failed = $state(false);
   const camera = new TableCamera();
   const progress = Tween.of(() => Number(view === "table"), { duration: 140 });
@@ -18,6 +19,7 @@
   $effect(() => {
     if (!scene) return;
     scene.table.draw(progress.current);
+    scene.chips.draw(progress.current, ownInitialChips, opponentInitialChips);
     scene.opponentRoot.visible = opponentConnected;
     scene.opponent.setDisplayName(opponentDisplayName);
     scene.opponent.draw(progress.current, { eyeAngle: 0, gaze: { x: 0, y: -4 } }, {
@@ -54,13 +56,14 @@
       if (disposed) return;
 
       const table = new PokerTable(app.stage, camera);
+      const chips = new InitialChipStacks(app.stage, camera);
       const opponentRoot = new Container();
       app.stage.addChild(opponentRoot);
       const opponent = new Opponent(opponentRoot, handSheet, camera);
       app.canvas.setAttribute("role", "img");
       app.canvas.setAttribute("aria-label", "Poker table and betting zone");
       host.appendChild(app.canvas);
-      scene = { table, opponent, opponentRoot, app };
+      scene = { table, chips, opponent, opponentRoot, app };
     }).catch(() => {
       if (!disposed) failed = true;
     });

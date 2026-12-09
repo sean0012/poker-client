@@ -11,6 +11,11 @@
     (player) => player.seat !== client.state.seat,
   ));
 
+  const player = $derived(client.state.game?.players.find(
+    (player) => player.seat === client.state.seat,
+  ));
+  const playersReady = $derived(Boolean(player?.connected && opponent?.connected));
+
   async function loadGame() {
     const gameId = page.params.game;
     if (!gameId) return;
@@ -45,6 +50,8 @@
       view={client.state.view}
       opponentConnected={opponent?.connected ?? false}
       opponentDisplayName={opponent?.display_name ?? null}
+      ownInitialChips={playersReady ? player?.initial_chips ?? 0 : 0}
+      opponentInitialChips={playersReady ? opponent?.initial_chips ?? 0 : 0}
       onViewChange={(view) => (client.state.view = view)}
     />
   {/if}
